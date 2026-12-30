@@ -30,6 +30,13 @@ SHARP_PUBLIC_URL = "https://www.sharpfootballanalysis.com/stats-nfl/nfl-matchups
 TEAM_ALIASES = {"LAR": "LA", "JAC": "JAX"}
 OUT = {}
 EARLY_REPORT = {
+    "jaxon smithnjigba": ("Full participation on official Week 17 report", 1.0),
+    "amonra st brown": ("QUESTIONABLE — knee on official Week 17 report", 0.85),
+    "chris olave": ("QUESTIONABLE — back on official Week 17 report", 0.85),
+    "drake london": ("QUESTIONABLE — knee on official Week 17 report", 0.85),
+    "dj moore": ("QUESTIONABLE — illness on official Week 17 report", 0.85),
+    "rome odunze": ("OUT — foot on official Week 17 report", 0.0),
+    "davante adams": ("DOUBTFUL — hamstring on official Week 17 report", 0.55),
     "bo melton": ("Official Week 17 status pending; prior limitation retained as caution", 0.80),
     "skyy moore": ("Official Week 17 status pending; prior limitation retained as caution", 0.80),
     "devonta smith": ("Official Week 17 status pending", 1.0),
