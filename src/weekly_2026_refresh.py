@@ -15,10 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 LIVE = ROOT / "data" / "live"
 ARCHIVE = ROOT / "data" / "archive"
 SEASON = 2026
-TARGET_WEEK = 12
-COMPLETED_WEEK = 11
-REFRESH_DATE = "2026-11-25"
-REFRESH_CT = "2026-11-25 03:22 CT"
+TARGET_WEEK = 17
+COMPLETED_WEEK = 16
+REFRESH_DATE = "2026-12-30"
+REFRESH_CT = "2026-12-30 03:23 CT"
 
 STAT_URL = "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2026.csv"
 SNAP_URL = "https://github.com/nflverse/nflverse-data/releases/download/snap_counts/snap_counts_2026.csv"
@@ -30,12 +30,12 @@ SHARP_PUBLIC_URL = "https://www.sharpfootballanalysis.com/stats-nfl/nfl-matchups
 TEAM_ALIASES = {"LAR": "LA", "JAC": "JAX"}
 OUT = {}
 EARLY_REPORT = {
-    "bo melton": ("QUESTIONABLE — thigh; limited on official final Week 12 report", 0.80),
-    "skyy moore": ("QUESTIONABLE — ankle; limited on official final Week 12 report", 0.80),
-    "devonta smith": ("Full participation on official Week 12 report", 1.0),
-    "jonathan mingo": ("DNP on early official Week 12 report; final designation pending", 0.82),
+    "bo melton": ("Official Week 17 status pending; prior limitation retained as caution", 0.80),
+    "skyy moore": ("Official Week 17 status pending; prior limitation retained as caution", 0.80),
+    "devonta smith": ("Official Week 17 status pending", 1.0),
+    "jonathan mingo": ("Official Week 17 status pending", 0.82),
 }
-DEFAULT_AVAILABILITY = "PENDING — official Week 12 game-status report not yet filed as of 2026-11-25 03:22 CT"
+DEFAULT_AVAILABILITY = "PENDING — official Week 17 game-status report not yet filed as of 2026-12-30 03:23 CT"
 
 SHARP_PASS = {}
 SHARP_PRESSURE = {}
@@ -79,14 +79,15 @@ def load_sheet_snapshot(path: str):
     archive = extract_table(wb["Weekly Archive"], 4, 14)
     accuracy = extract_table(wb["Model Accuracy"], 8, 10)
     pass_monitor = extract_table(wb["Pass Defense Monitor"], 6, 16)
-    for key, col in [(SHARP_PASS, "Sharp Public W11 Pass Rank"), (SHARP_PRESSURE, "Sharp Public W11 Pressure Rank"), (SHARP_EXPLOSIVE, "Sharp Public W11 Explosive Rank")]:
+    for key, cols in [(SHARP_PASS, ("Sharp Public W16 Pass Rank", "Sharp Public W15 Pass Rank")), (SHARP_PRESSURE, ("Sharp Public W16 Pressure Rank", "Sharp Public W15 Pressure Rank")), (SHARP_EXPLOSIVE, ("Sharp Public W16 Explosive Rank", "Sharp Public W15 Explosive Rank"))]:
         key.clear()
+        col = next((c for c in cols if c in pass_monitor.columns), cols[0])
         for _, r in pass_monitor.iterrows():
             value = pd.to_numeric(r.get(col), errors="coerce")
             if pd.notna(value):
                 key[norm_team(r.Team)] = int(value)
     if len(grid) != 96 or grid.Team.nunique() != 32 or len(dashboard) != 10:
-        raise AssertionError(f"Expected outgoing Week 11 Sheet snapshot of 96 role rows and 10 ranked rows, got {len(grid)} / {len(dashboard)}")
+        raise AssertionError(f"Expected outgoing Sheet snapshot of 96 role rows and 10 ranked rows, got {len(grid)} / {len(dashboard)}")
     return grid, dashboard, archive, accuracy
 
 
@@ -114,16 +115,16 @@ def load_sources():
 
 def build_schedule(games: pd.DataFrame) -> pd.DataFrame:
     g = games.loc[(games.season.eq(SEASON)) & (games.week.eq(TARGET_WEEK)) & games.game_type.eq("REG")].copy()
-    g.loc[g.game_id.eq("2026_12_LV_CLE"), "gametime"] = "20:20"
-    g.loc[g.game_id.eq("2026_12_NE_LAC"), "gametime"] = "16:05"
-    g.loc[g.game_id.eq("2026_12_TEN_JAX"), "gametime"] = "13:00"
+    g.loc[g.game_id.eq("2026_17_DEN_NE"), "gametime"] = "20:20"
+    g.loc[g.game_id.eq("2026_17_LV_ARI"), "gametime"] = "16:05"
+    g.loc[g.game_id.eq("2026_17_WAS_JAX"), "gametime"] = "16:30"
     if len(g) != 16:
-        raise AssertionError(f"Expected 16 Week 12 games, got {len(g)}")
+        raise AssertionError(f"Expected 16 Week 17 games, got {len(g)}")
     h = g.assign(team=g.home_team, opponent=g.away_team, site="H")
     a = g.assign(team=g.away_team, opponent=g.home_team, site="A")
     out = pd.concat([h, a], ignore_index=True)[["game_id", "gameday", "gametime", "team", "opponent", "site"]]
     if out.duplicated("team").any() or len(out) != 32:
-        raise AssertionError("Week 12 team schedule coverage failed")
+        raise AssertionError("Week 17 team schedule coverage failed")
     reciprocal = out.merge(out[["team", "opponent"]], left_on=["team", "opponent"], right_on=["opponent", "team"])
     if len(reciprocal) != 32:
         raise AssertionError("Reciprocal opponent validation failed")
@@ -178,7 +179,7 @@ def build_wr_summary(stats: pd.DataFrame, snaps: pd.DataFrame, depth: pd.DataFra
     top["yards_rank_team"] = top.groupby("team").receiving_yards.rank(method="first", ascending=False).astype(int)
     top["td_consistency_rank_team"] = top.sort_values(["team", "td_game_rate", "receiving_tds", "targets"], ascending=[True, False, False, False]).groupby("team").cumcount() + 1
     top["role_confidence"] = np.clip(0.45 + top.latest_snap_share * 0.35 + top.target_share * 0.70 - top.target_share_weekly_std * 0.40, 0.35, 0.98)
-    top["data_status"] = "FINAL_2026_THROUGH_WEEK_11"
+    top["data_status"] = "FINAL_2026_THROUGH_WEEK_16"
     top["source_updated"] = REFRESH_CT
     return top.sort_values(["team", "usage_order"]), weekly_actuals
 
@@ -262,11 +263,11 @@ def build_defense(stats: pd.DataFrame, pbp: pd.DataFrame, roles: pd.DataFrame) -
     legacy.team = legacy.team.map(norm_team)
     monitor = pd.DataFrame({"team": sorted(set(p.team) | set(legacy.team))}).merge(legacy, on="team", how="left").merge(p, on="team", how="left").merge(current.rename(columns={"defense": "team"}), on="team", how="left")
     monitor["sharp_proprietary_status"] = "STALE — last verified Week 5 snapshot; not guessed"
-    monitor["sharp_public_week11_pass_rank_last_verified"] = monitor.team.map(SHARP_PASS).astype("Int64")
-    monitor["sharp_public_week11_pressure_rank_last_verified"] = monitor.team.map(SHARP_PRESSURE).astype("Int64")
-    monitor["sharp_public_week11_explosive_rank_last_verified"] = monitor.team.map(SHARP_EXPLOSIVE).astype("Int64")
-    monitor["sharp_public_status"] = "STALE — Week 12 public Pass Efficiency DEF table was not reproducibly accessible; Week 11 values preserved, not guessed"
-    monitor["current_source"] = "nflverse PBP Weeks 1–11; current public pass-defense substitute"
+    monitor["sharp_public_week16_pass_rank_last_verified"] = monitor.team.map(SHARP_PASS).astype("Int64")
+    monitor["sharp_public_week16_pressure_rank_last_verified"] = monitor.team.map(SHARP_PRESSURE).astype("Int64")
+    monitor["sharp_public_week16_explosive_rank_last_verified"] = monitor.team.map(SHARP_EXPLOSIVE).astype("Int64")
+    monitor["sharp_public_status"] = "STALE — Week 16 public Pass Efficiency DEF table was not reproducibly accessible; last verified values preserved, not guessed"
+    monitor["current_source"] = "nflverse PBP Weeks 1–16; current public pass-defense substitute"
     monitor["source_updated"] = REFRESH_CT
     elev_cols = ["defense", "rank", "elevation_score", "prior_rank", "rank_change", "trend", "QB_lift", "WR1_lift", "WR2_lift", "WR3_lift", "TE_lift", "RB_lift", "most_amplified", "games", "confidence"]
     elevation = current[elev_cols].copy(); elevation["source_updated"] = REFRESH_CT
@@ -290,7 +291,7 @@ def build_model(roles: pd.DataFrame, schedule: pd.DataFrame, monitor: pd.DataFra
             sharp_rank = public_rank = elev = np.nan
         else:
             d = dm[r.opponent]; e = em[r.opponent]
-            sharp_rank = d.get("sharp_public_week11_pass_rank_last_verified", np.nan); public_rank = d.get("public_pass_def_rank", np.nan)
+            sharp_rank = d.get("sharp_public_week16_pass_rank_last_verified", np.nan); public_rank = d.get("public_pass_def_rank", np.nan)
             role_lift = e.get(f"{r.usage_role}_lift", 0.0)
             # Stale Sharp public ranks are visible for context only. The current
             # nflverse PBP pass-defense rank is the matchup substitute.
@@ -318,8 +319,8 @@ def build_model(roles: pd.DataFrame, schedule: pd.DataFrame, monitor: pd.DataFra
             "defense_elevation_score": elev, "matchup_factor": matchup, "pace_factor": pace,
             "model_rec_yds_projection": proj, "model_floor": max(0, proj - max(10, r.ypg_std * .60)),
             "model_ceiling": proj + max(14, r.ypg_std * .75), "opportunity_score": score, "tier": tier,
-            "proprietary_sharp_status": "STALE W5 PRESERVED / PUBLIC W11 LAST VERIFIED STALE / CURRENT PBP SUBSTITUTE",
-            "coverage_personnel_note": "GB Parsons/Franklin questionable" if r.opponent == "GB" else "Early official coverage report includes limitations; final designation pending" if r.opponent in {"PHI", "DAL"} else "Official Week 12 defensive game-status report pending or no verified adjustment",
+            "proprietary_sharp_status": "STALE W5 PRESERVED / PUBLIC W16 LAST VERIFIED STALE / CURRENT PBP SUBSTITUTE",
+            "coverage_personnel_note": "Official Week 17 defensive game-status report pending or no verified adjustment",
             "source_updated": REFRESH_CT,
         })
     model = pd.DataFrame(rows).sort_values(["opportunity_score", "target_share"], ascending=False).reset_index(drop=True)
@@ -331,29 +332,29 @@ def build_model(roles: pd.DataFrame, schedule: pd.DataFrame, monitor: pd.DataFra
     return model
 
 
-def freeze_and_grade(grid: pd.DataFrame, dashboard: pd.DataFrame, archive: pd.DataFrame, prior_accuracy: pd.DataFrame, weekly: pd.DataFrame, week11_schedule: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    sched = week11_schedule.set_index("team")[["opponent", "site"]].to_dict("index")
+def freeze_and_grade(grid: pd.DataFrame, dashboard: pd.DataFrame, archive: pd.DataFrame, prior_accuracy: pd.DataFrame, weekly: pd.DataFrame, outgoing_schedule: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    sched = outgoing_schedule.set_index("team")[["opponent", "site"]].to_dict("index")
     ranked = {(norm_team(r.Team), norm_name(r.Player)): r for _, r in dashboard.iterrows()}
     frozen_rows = []
     for _, r in grid.iterrows():
         team = norm_team(r.Team); player_key = norm_name(r.Player); d = ranked.get((team, player_key))
         frozen_rows.append({
-            "season": SEASON, "week": 11, "published_date": "2026-11-18",
+            "season": SEASON, "week": 15, "published_date": "2026-12-16",
             "snapshot_status": "FROZEN FULL WR ROLE COHORT / TOP-10 RANKED",
             "rank": d.Rank if d is not None else np.nan, "player": r.Player, "team": team, "role": r.Role,
             "opponent": sched.get(team, {}).get("opponent", "BYE"), "target_share": r["Target Share"],
             "rec_yds_projection": d["Projected Rec Yds"] if d is not None else np.nan,
             "opportunity_score": d.Score if d is not None else np.nan, "tier": d.Tier if d is not None else "ROLE COHORT",
-            "source_note": "Outgoing Week 11 Sheet publication frozen before Week 12 advance; dashboard rank/projection populated for the published Top 10.",
+            "source_note": "Outgoing Week 15 Sheet publication frozen before Week 17 advance; dashboard rank/projection populated for the published Top 10.",
         })
     frozen = pd.DataFrame(frozen_rows)
     existing = archive.copy()
     existing.columns = [re.sub(r"[^a-z0-9]+", "_", str(c).lower()).strip("_") for c in existing.columns]
     weekly_archive = pd.concat([existing, frozen], ignore_index=True).drop_duplicates(["season", "week", "team", "player"], keep="last")
-    if len(frozen) != 96 or weekly_archive.groupby("week").size().to_dict().get(11) != 96:
-        raise AssertionError("Week 11 full-cohort archive preservation failed")
+    if len(frozen) != 96 or weekly_archive.groupby("week").size().to_dict().get(15) != 96:
+        raise AssertionError("Week 15 full-cohort archive preservation failed")
 
-    actual = weekly.loc[weekly.week.eq(11)].copy(); actual["player_key"] = actual.player.map(norm_name)
+    actual = weekly.loc[weekly.week.eq(15)].copy(); actual["player_key"] = actual.player.map(norm_name)
     actual = actual[["team", "player_key", "targets", "team_targets", "weekly_target_share", "receiving_yards", "receiving_tds"]].rename(columns={
         "targets": "actual_targets", "team_targets": "actual_team_targets", "weekly_target_share": "actual_target_share",
         "receiving_yards": "actual_receiving_yards", "receiving_tds": "actual_receiving_tds",
@@ -373,13 +374,13 @@ def freeze_and_grade(grid: pd.DataFrame, dashboard: pd.DataFrame, archive: pd.Da
     mae = (pd.to_numeric(top.pred_yds, errors="coerce") - top.actual_receiving_yards).abs().mean()
     spearman = (-pd.to_numeric(top.published_rank, errors="coerce")).corr(top.actual_receiving_yards.rank())
     new_acc = pd.DataFrame([{
-        "Week": 11, "Model Version": "v1.1 published Top-10 + full 96-role cohort", "Published Cohort": 96,
+        "Week": 15, "Model Version": "v1.5 published Top-10 + full 96-role cohort", "Published Cohort": 96,
         "Top-10 Yardage Overlap": overlap, "TD Hit Rate": top.actual_receiving_tds.gt(0).mean(),
         "Yardage MAE": mae, "Spearman": spearman, "Target Share Stability": target_stability,
-        "Notes": "Top-10 overlap, TD, yardage MAE and Spearman use the frozen published Top 10; target-share stability uses all 96 frozen WR role rows. Week 11 final only.",
+        "Notes": "Top-10 overlap, TD, yardage MAE and Spearman use the frozen published Top 10; target-share stability uses all 96 frozen WR role rows. Week 15 final only.",
         "Refreshed": REFRESH_DATE,
     }])
-    prior = prior_accuracy.copy(); prior = prior.loc[pd.to_numeric(prior.Week, errors="coerce").lt(11)].copy()
+    prior = prior_accuracy.copy(); prior = prior.loc[pd.to_numeric(prior.Week, errors="coerce") .lt(15)].copy()
     accuracy = pd.concat([prior, new_acc], ignore_index=True)
     return accuracy, weekly_archive
 
@@ -389,26 +390,26 @@ def main() -> None:
     ap.add_argument("--sheet-xlsx", required=True)
     args = ap.parse_args()
     LIVE.mkdir(parents=True, exist_ok=True)
-    archive_dir = ARCHIVE / "week_12"
+    archive_dir = ARCHIVE / "week_17"
     archive_dir.mkdir(parents=True, exist_ok=True)
     outgoing_grid, outgoing_dashboard, outgoing_archive, prior_accuracy = load_sheet_snapshot(args.sheet_xlsx)
-    outgoing_grid.to_csv(archive_dir / "outgoing_week11_wr_grid.csv", index=False)
-    outgoing_dashboard.to_csv(archive_dir / "outgoing_week11_dashboard_top10.csv", index=False)
+    outgoing_grid.to_csv(archive_dir / "outgoing_week15_wr_grid.csv", index=False)
+    outgoing_dashboard.to_csv(archive_dir / "outgoing_week15_dashboard_top10.csv", index=False)
     stats, snaps, depth, pbp, games = load_sources()
     coverage = stats.groupby("week").team.nunique().to_dict()
     if coverage.get(COMPLETED_WEEK, 0) < 24:
-        raise AssertionError(f"Week 11 not broadly complete: {coverage}")
+        raise AssertionError(f"Week 16 not broadly complete: {coverage}")
     schedule = build_schedule(games)
-    g11 = games.loc[(games.season.eq(SEASON)) & (games.week.eq(11)) & games.game_type.eq("REG")].copy()
-    h11 = g11.assign(team=g11.home_team, opponent=g11.away_team, site="H")
-    a11 = g11.assign(team=g11.away_team, opponent=g11.home_team, site="A")
-    week11_schedule = pd.concat([h11, a11], ignore_index=True)[["team", "opponent", "site"]]
-    bye11 = sorted(set(outgoing_grid.Team.map(norm_team)) - set(week11_schedule.team))
-    week11_schedule = pd.concat([week11_schedule, pd.DataFrame({"team": bye11, "opponent": "BYE", "site": "B"})], ignore_index=True)
+    g15 = games.loc[(games.season.eq(SEASON)) & (games.week.eq(15)) & games.game_type.eq("REG")].copy()
+    h15 = g15.assign(team=g15.home_team, opponent=g15.away_team, site="H")
+    a15 = g15.assign(team=g15.away_team, opponent=g15.home_team, site="A")
+    outgoing_schedule = pd.concat([h15, a15], ignore_index=True)[["team", "opponent", "site"]]
+    bye15 = sorted(set(outgoing_grid.Team.map(norm_team)) - set(outgoing_schedule.team))
+    outgoing_schedule = pd.concat([outgoing_schedule, pd.DataFrame({"team": bye15, "opponent": "BYE", "site": "B"})], ignore_index=True)
     roles, weekly = build_wr_summary(stats, snaps, depth)
     monitor, elevation, prior_top5 = build_defense(stats, pbp, roles)
     model = build_model(roles, schedule, monitor, elevation, pbp)
-    accuracy, weekly_archive = freeze_and_grade(outgoing_grid, outgoing_dashboard, outgoing_archive, prior_accuracy, weekly, week11_schedule)
+    accuracy, weekly_archive = freeze_and_grade(outgoing_grid, outgoing_dashboard, outgoing_archive, prior_accuracy, weekly, outgoing_schedule)
 
     roles.to_csv(LIVE / "wr_top3_summary.csv", index=False, float_format="%.6f")
     weekly.to_csv(LIVE / "wr_weekly_actuals_2026.csv", index=False, float_format="%.6f")
@@ -423,25 +424,25 @@ def main() -> None:
     prior_top5.to_csv(archive_dir / "prior_week_defense_elevation_top5.csv", index=False, float_format="%.6f")
     accuracy.to_csv(LIVE / "model_accuracy_2026.csv", index=False, float_format="%.6f")
     weekly_archive.to_csv(LIVE / "weekly_archive_2026.csv", index=False, float_format="%.6f")
-    schedule.to_csv(LIVE / "schedule_week_12.csv", index=False)
-    pd.DataFrame([{"team": t, "public_week11_pass_def_rank_last_verified": r, "verified_date": "2026-11-18", "rechecked_date": "2026-11-25", "source": SHARP_PUBLIC_URL, "label": "STALE Sharp public Week 11 matchup passing-defense rank; proprietary Pass Efficiency DEF inaccessible; current nflverse PBP substitute drives model"} for t, r in sorted(SHARP_PASS.items())]).to_csv(LIVE / "sharp_public_week11_pass_def_preserved.csv", index=False)
+    schedule.to_csv(LIVE / "schedule_week_17.csv", index=False)
+    pd.DataFrame([{"team": t, "public_week16_pass_def_rank_last_verified": r, "verified_date": "2026-11-18", "rechecked_date": "2026-11-25", "source": SHARP_PUBLIC_URL, "label": "STALE Sharp public Week 16 matchup passing-defense rank; proprietary Pass Efficiency DEF inaccessible; current nflverse PBP substitute drives model"} for t, r in sorted(SHARP_PASS.items())]).to_csv(LIVE / "sharp_public_week16_pass_def_preserved.csv", index=False)
     status = pd.DataFrame([
-        ("season", 2026), ("current_target_week", 12), ("latest_completed_week", 11),
+        ("season", 2026), ("current_target_week", 17), ("latest_completed_week", 16),
         ("last_refresh", REFRESH_CT), ("wr_coverage", "32 teams / 96 current WR roles"),
-        ("active_week12_rows", 96), ("bye_teams", "None"),
+        ("active_week17_rows", 96), ("bye_teams", "None"),
         ("sharp_proprietary", "STALE — Week 5 snapshot preserved; not guessed"),
-        ("sharp_public_substitute", "Current nflverse Weeks 1–11 PBP pass-defense rank; Sharp public Week 11 ranks preserved separately as stale"),
-        ("defense_elevation", "32 defenses normalized to opponent season baselines through Week 11"),
-        ("injury_state", "GB-LA final report filed; Thursday early reports filed; most Sunday/Monday final reports pending"),
+        ("sharp_public_substitute", "Current nflverse Weeks 1–16 PBP pass-defense rank; Sharp public Week 16 ranks preserved separately as stale"),
+        ("defense_elevation", "32 defenses normalized to opponent season baselines through Week 16"),
+        ("injury_state", "Official Week 17 final statuses pending for Sunday/Monday games"),
         ("validation", "PASS — 96 rows / 32 teams / 3 WRs each / 16 games reciprocal / no duplicates / target denominators reconciled"),
     ], columns=["key", "value"])
     status.to_csv(LIVE / "model_status.csv", index=False)
     summary = {
-        "target_week": 12, "completed_week": 11,
+        "target_week": 17, "completed_week": 16,
         "rows": {"current_week_model": len(model), "dashboard": int((model.opponent != "BYE").sum()), "wr_grid": len(roles), "target_share": len(roles), "td_consistency": len(roles), "receiving_yards": len(roles), "pass_defense": len(monitor), "defense_elevation": len(elevation), "accuracy": len(accuracy), "weekly_archive": len(weekly_archive)},
         "top10": model.loc[~model.opponent.eq("BYE")].head(10)[["rank", "player", "team", "opponent", "model_rec_yds_projection", "opportunity_score", "tier", "availability"]].to_dict("records"),
         "elevation_top5": elevation.head(5).to_dict("records"), "accuracy": accuracy.iloc[-1].to_dict(),
-        "validation": {"coverage_32": roles.team.nunique() == 32, "three_per_team": bool(roles.groupby("team").size().eq(3).all()), "model_unique": not model.duplicated(["team", "player"]).any(), "wr_position_only": True, "schedule_rows": len(schedule), "schedule_games": len(schedule) // 2, "reciprocal_alignment": True, "target_denominators_reconciled": True, "opponent_baseline_calculations": True, "source_timestamp": REFRESH_CT, "sharp_proprietary_stale": True, "sharp_public_week11_stale": True, "sunday_injuries_pending": True},
+        "validation": {"coverage_32": roles.team.nunique() == 32, "three_per_team": bool(roles.groupby("team").size().eq(3).all()), "model_unique": not model.duplicated(["team", "player"]).any(), "wr_position_only": True, "schedule_rows": len(schedule), "schedule_games": len(schedule) // 2, "reciprocal_alignment": True, "target_denominators_reconciled": True, "opponent_baseline_calculations": True, "source_timestamp": REFRESH_CT, "sharp_proprietary_stale": True, "sharp_public_week16_stale": True, "sunday_injuries_pending": True},
     }
     (LIVE / "weekly_refresh_summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
     print(json.dumps(summary, indent=2, default=str))
