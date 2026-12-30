@@ -113,7 +113,7 @@ def main():
     req.append(write("Pass Defense Monitor", 6, 0, defense[dcols].values.tolist()))
 
     req += [write("Defense Elevation", 0, 0, [["DEFENSE ELEVATION WATCH — THROUGH WEEK 16"]]),
-            write("Defense Elevation", 1, 0, [["Opponent-normalized lift versus each offense's own season baseline; rank movement compares Week 16 with Week 10."]]),
+            write("Defense Elevation", 1, 0, [["Opponent-normalized lift versus each offense's own season baseline; rank movement compares Week 16 with Week 15."]]),
             clear("Defense Elevation", 5, 50, 0, 16)]
     ecols = ["rank", "defense", "elevation_score", "prior_rank", "rank_change", "trend", "QB_lift", "WR1_lift", "WR2_lift", "WR3_lift", "TE_lift", "RB_lift", "most_amplified", "games", "confidence", "source_updated"]
     req.append(write("Defense Elevation", 5, 0, elev[ecols].values.tolist()))
