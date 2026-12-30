@@ -10,7 +10,7 @@
     "receiving_yards": 96,
     "pass_defense": 32,
     "defense_elevation": 32,
-    "accuracy": 5,
+    "accuracy": 6,
     "weekly_archive": 685
   },
   "top10": [
@@ -208,15 +208,15 @@
     }
   ],
   "accuracy": {
-    "Week": 15.0,
-    "Model Version": "v1.5 published Top-10 + full 96-role cohort",
+    "Week": 16.0,
+    "Model Version": "v1.6 pre-slate baseline + finalized Week 16 grading",
     "Published Cohort": 96.0,
     "Top-10 Yardage Overlap": 0.2,
-    "TD Hit Rate": 0.5,
-    "Yardage MAE": 53.738474999999994,
-    "Spearman": 0.042553388057604516,
-    "Target Share Stability": 0.0847223502025954,
-    "Notes": "Top-10 overlap, TD, yardage MAE and Spearman use the frozen published Top 10; target-share stability uses all 96 frozen WR role rows. Week 15 final only.",
+    "TD Hit Rate": 0.4,
+    "Yardage MAE": 33.180928,
+    "Spearman": 0.054711,
+    "Target Share Stability": 0.092917,
+    "Notes": "Week 16 finalized grading uses pre-Week 16 roles and current public matchup inputs; top-10 metrics use the frozen pre-slate model ranking and all 96 roles.",
     "Refreshed": "2026-12-30"
   },
   "validation": {
